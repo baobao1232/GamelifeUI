@@ -27,10 +27,13 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private record Session(Plugin owner,String token,Set<String> actions,Consumer<String> callback,long expires,boolean compiled){}
     private final Map<UUID,Session> sessions=new HashMap<>();
     private YamlConfiguration layout;
+    private vn.gamelife.ui.menu.MenuManager menus;
     private boolean packReady;
     private Map<String,CompiledScreenPack.Compiled> compiledScreens=Map.of();
     @Override public void onEnable(){
         if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
+        menus=new vn.gamelife.ui.menu.MenuManager(this);
+        getConfig().addDefault("allow-console-actions",false);getConfig().options().copyDefaults(true);saveConfig();
         reloadEngine();
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this,()->sessions.entrySet().removeIf(e->e.getValue().expires()<System.currentTimeMillis()),200L,200L);
@@ -46,6 +49,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             getLogger().info("Compiled UI screens: "+compiledScreens.keySet());
         }catch(Exception ex){getLogger().log(Level.WARNING,"Resource pack compilation failed; previous ZIP retained",ex);}
     }
+    public boolean publishMenus(){reloadEngine();return packReady;}
     public void open(Plugin owner,Player p,String name,String heading,String message,List<Choice> choices,Consumer<String> callback){
         if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use the main server thread");
         Objects.requireNonNull(owner);Objects.requireNonNull(callback);
@@ -89,7 +93,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             try{s.callback().accept(parts[2]);}catch(RuntimeException ex){getLogger().log(Level.WARNING,"Dialog callback failed",ex);p.closeDialog();}
         });
     }
-    @EventHandler public void quit(PlayerQuitEvent event){sessions.remove(event.getPlayer().getUniqueId());}
+    @EventHandler public void quit(PlayerQuitEvent event){sessions.remove(event.getPlayer().getUniqueId());menus.forget(event.getPlayer());}
     @EventHandler public void disableOwner(PluginDisableEvent event){
         for(var entry:List.copyOf(sessions.entrySet()))if(entry.getValue().owner()==event.getPlugin()){
             sessions.remove(entry.getKey());Player p=Bukkit.getPlayer(entry.getKey());if(p!=null)p.closeDialog();
@@ -121,7 +125,8 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         return vn.gamelife.ui.api.ScreenLoader.load(new java.io.File(getDataFolder(),"screens/"+id+".yml"));
     }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
-        if(args.length==1&&args[0].equalsIgnoreCase("reload")){reloadEngine();sender.sendMessage("§aGamelifeUI: đã nạp config và tạo pack.");return true;}
+        try{if(menus.handle(sender,args))return true;}catch(Exception ex){sender.sendMessage("§c"+ex.getMessage());return true;}
+        if(args.length==1&&args[0].equalsIgnoreCase("reload")){reloadConfig();sender.sendMessage(publishMenus()?"§aĐã tạo pack.":"§cBiên dịch thất bại; xem console.");return true;}
         if(args.length==2&&args[0].equalsIgnoreCase("preview")){
             try{
                 var screen=loadScreen(args[1]);var root=getDataFolder().toPath();
@@ -131,7 +136,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         }
         if(!(sender instanceof Player p))return false;
         if(args.length==2&&args[0].equalsIgnoreCase("open")){
-            try{openScreen(this,p,loadScreen(args[1]),id->{p.sendMessage("§aClick: "+id);close(this,p);});}
+            try{menus.open(p,args[1]);}
             catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;
         }
         if(args.length==1&&args[0].equalsIgnoreCase("close")){close(this,p);return true;}
