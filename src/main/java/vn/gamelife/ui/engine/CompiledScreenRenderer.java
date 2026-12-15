@@ -20,7 +20,25 @@ import java.util.*;
 public final class CompiledScreenRenderer {
     private CompiledScreenRenderer(){}
     public static void show(Player p,CompiledScreenPack.Compiled compiled,String token){
+        show(p,compiled,token,java.util.function.UnaryOperator.identity());
+    }
+    public static void show(Player p,CompiledScreenPack.Compiled compiled,String token,java.util.function.UnaryOperator<String> resolve){
         Screen screen=compiled.screen();
+        Map<Integer,Component> overlays=new HashMap<>();
+        for(Screen.Element el:screen.elements()){
+            if(el.kind()!=Screen.Kind.TEXT||!el.text().contains("{"))continue;
+            int left=(el.x()+8)/9,top=(el.y()+8)/9,right=(el.x()+el.width())/9,bottom=(el.y()+el.height())/9;
+            int capacity=right-left;if(capacity<1)continue;
+            String value=java.text.Normalizer.normalize(resolve.apply(el.text()),java.text.Normalizer.Form.NFC);
+            int row=top;
+            for(String line:value.split("\\R",-1)){
+                int[] points=line.codePoints().toArray();
+                for(int start=0;start<Math.max(1,points.length)&&row<bottom;start+=capacity,row++){
+                    int len=Math.min(capacity,points.length-start);int shift=switch(el.align()){case LEFT->0;case CENTER->(capacity-len)/2;case RIGHT->capacity-len;};
+                    for(int i=0;i<len;i++)overlays.put(row*compiled.columns()+left+shift+i,RuntimeGlyphs.overlay(points[start+i],el.color()));
+                }
+            }
+        }
         Key font=Key.key("gamelifeui",compiled.font());
         Component body=Component.empty();
         for(int y=0;y<compiled.rows();y++){
@@ -34,6 +52,7 @@ public final class CompiledScreenRenderer {
                     tile=tile.clickEvent(ClickEvent.custom(Key.key("gamelifeui","dialog/"+token+"/"+el.action()),BinaryTagHolder.binaryTagHolder("{}")));
                 }
                 body=body.append(tile).append(Component.text(String.valueOf((char)CompiledScreenPack.BACK)).font(font));
+                Component overlay=overlays.get(y*compiled.columns()+x);if(overlay!=null)body=body.append(overlay);
             }
         }
         int width=compiled.columns()*CompiledScreenPack.CELL+8;

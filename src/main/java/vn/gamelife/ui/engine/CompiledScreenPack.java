@@ -30,6 +30,7 @@ public final class CompiledScreenPack {
             try(ZipOutputStream zip=new ZipOutputStream(Files.newOutputStream(temp))){
                 write(zip,"pack.mcmeta","{\"pack\":{\"pack_format\":64,\"description\":\"GamelifeUI compiled screens\"}}".getBytes(StandardCharsets.UTF_8));
                 DialogPack.writeAssets(assets,zip);
+                RuntimeGlyphs.write(zip);
                 try(var files=Files.list(screens)){
                     for(Path path:files.filter(p->p.getFileName().toString().endsWith(".yml")).sorted().toList()){
                         Screen screen=vn.gamelife.ui.api.ScreenLoader.load(path.toFile());
@@ -38,7 +39,10 @@ public final class CompiledScreenPack {
                         if(screen.width()>360||screen.height()>216)throw new IOException("Compiled screen maximum 360x216: "+screen.id());
                         if(result.containsKey(screen.id()))throw new IOException("Duplicate screen: "+screen.id());
                         Path png=work.resolve(screen.id()+".png");
-                        ScreenPreview.render(screen,assets,png,"");
+                        // Dynamic text is omitted from the baked image; its glyphs are drawn at open time.
+                        Screen baked=new Screen(screen.id(),screen.width(),screen.height(),screen.elements().stream()
+                            .map(el->el.kind()==Screen.Kind.TEXT&&el.text().contains("{")?el.withText(""):el).toList());
+                        ScreenPreview.render(baked,assets,png,"");
                         BufferedImage image=ImageIO.read(png.toFile());
                         int cols=(screen.width()+CELL-1)/CELL,rows=(screen.height()+CELL-1)/CELL;
                         BufferedImage atlas=new BufferedImage(cols*CELL,rows*CELL,BufferedImage.TYPE_INT_ARGB);

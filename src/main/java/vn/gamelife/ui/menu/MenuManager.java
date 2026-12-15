@@ -15,7 +15,7 @@ public final class MenuManager {
     private final GamelifeUI plugin;
     private final Path root;
     private final Map<UUID,Deque<String>> history=new HashMap<>();
-    private static final Set<String> TYPES=Set.of("OPEN_MENU","BACK","CLOSE","PLAYER_COMMAND","CONSOLE_COMMAND","MESSAGE","API_EVENT");
+    private static final Set<String> TYPES=Set.of("OPEN_MENU","BACK","CLOSE","PLAYER_COMMAND","CONSOLE_COMMAND","MESSAGE","API_EVENT","REFRESH");
     public MenuManager(GamelifeUI plugin){this.plugin=plugin;root=plugin.getDataFolder().toPath().resolve("screens");}
     private static String id(String s){if(!s.matches("[a-z0-9_-]{1,64}"))throw new IllegalArgumentException("ID chỉ dùng a-z, 0-9, _ và -");return s;}
     private Path file(String name){return root.resolve(id(name)+".yml");}
@@ -92,6 +92,7 @@ public final class MenuManager {
             case "OPEN_MENU" -> {show(p,id(value));Deque<String> stack=history.computeIfAbsent(p.getUniqueId(),u->new ArrayDeque<>());if(stack.size()>=32)stack.removeLast();stack.push(name);}
             case "BACK" -> {Deque<String> stack=history.get(p.getUniqueId());if(stack==null||stack.isEmpty()){plugin.close(plugin,p);forget(p);}else{show(p,stack.peek());stack.pop();}}
             case "CLOSE" -> {plugin.close(plugin,p);forget(p);}
+            case "REFRESH" -> show(p,name);
             case "MESSAGE" -> p.sendMessage(value);
             case "PLAYER_COMMAND" -> {plugin.close(plugin,p);p.performCommand(command(value));}
             case "CONSOLE_COMMAND" -> {

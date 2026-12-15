@@ -16,3 +16,6 @@ Commands: /glui create ID [blank|dialog|grid|list|profile], list, edit ID, set I
 - Dynamic mode: /glui dynamic profile, with native buttons and runtime placeholders. No pack reload for this mode. It is explicitly separate from the canvas; no dynamic arbitrary XY rendering.
 - Offline Studio: open plugins/GamelifeUI/studio/index.html locally; drag elements, edit fields, export YAML to screens and publish. JSON project import/export; no direct server write, no PNG image preview.
 - Still missing: shader focus fix, direct canvas hover, inputs/slider/dropdown/switch, inventory slots/binding and dynamic custom-position renderer. Warning control is preserved. No build or client verification. No third-party code copied.
+
+## Canvas runtime labels
+Text elements containing placeholders are now baked without their text, and rendered with reusable fixed-width glyphs on the original canvas when opened. /glui open live-profile demonstrates player, level and health; REFRESH redraws without publishing. Initial pack update is required. Coordinates are snapped inward to 9px cells; Latin/Vietnamese glyph range, no dynamic arbitrary assets, no live hover. Client validation is required for glyph alignment and advance. The /glui dynamic command has been removed; legacy Java APIs remain for compatibility. No build/client verification performed.
