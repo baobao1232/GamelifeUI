@@ -1,0 +1,12 @@
+name: GamelifeUI
+version: '0.1.0'
+main: vn.gamelife.ui.GamelifeUI
+api-version: '1.21.8'
+commands:
+  glui:
+    description: GamelifeUI test and administration
+    usage: /glui <test|reload|close>
+    permission: gamelifeui.admin
+permissions:
+  gamelifeui.admin:
+    default: op

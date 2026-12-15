@@ -1,0 +1,104 @@
+package vn.gamelife.ui;
+
+import vn.gamelife.ui.engine.*;
+import org.bukkit.Bukkit;
+import org.bukkit.command.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.PluginDisableEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.configuration.file.YamlConfiguration;
+import io.papermc.paper.event.player.PlayerCustomClickEvent;
+import io.papermc.paper.connection.PlayerGameConnection;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.logging.Level;
+
+/** Public entry point for independently owned dialog sessions. Main server thread only. */
+public final class GamelifeUI extends JavaPlugin implements Listener {
+    public record Choice(String label,String id) {
+        public Choice {
+            Objects.requireNonNull(label);
+            if(id==null||!id.matches("[a-z0-9_/-]{1,64}")||id.equals("close"))throw new IllegalArgumentException("Invalid choice id");
+        }
+    }
+    private record Session(Plugin owner,String token,Set<String> actions,Consumer<String> callback,long expires){}
+    private final Map<UUID,Session> sessions=new HashMap<>();
+    private YamlConfiguration layout;
+    private boolean packReady;
+    @Override public void onEnable(){
+        reloadEngine();
+        Bukkit.getPluginManager().registerEvents(this,this);
+        Bukkit.getScheduler().runTaskTimer(this,()->sessions.entrySet().removeIf(e->e.getValue().expires()<System.currentTimeMillis()),200L,200L);
+    }
+    private void reloadEngine(){
+        layout=DialogConfig.load(this);
+        packReady=false;
+        try{DialogPack.build(getDataFolder().toPath().resolve("dialog-engine"));packReady=true;}
+        catch(Exception ex){getLogger().log(Level.WARNING,"Asset compilation failed; using native backend",ex);}
+    }
+    public void open(Plugin owner,Player p,String name,String heading,String message,List<Choice> choices,Consumer<String> callback){
+        if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use the main server thread");
+        Objects.requireNonNull(owner);Objects.requireNonNull(callback);
+        if(!owner.isEnabled()||!p.isOnline())return;
+        if(choices.size()>12)throw new IllegalArgumentException("Maximum 12 choices");
+        Set<String> ids=new HashSet<>();
+        List<QuestLayout.Choice> rows=new ArrayList<>();
+        for(Choice c:choices){if(!ids.add(c.id()))throw new IllegalArgumentException("Duplicate choice: "+c.id());rows.add(new QuestLayout.Choice(c.label(),c.id()));}
+        rows.add(new QuestLayout.Choice("Rời đi","close"));ids.add("close");
+        String token=UUID.randomUUID().toString();
+        DialogLayout model=QuestLayout.create(name,heading,message,rows,layout.getInt("canvas.width",360),layout.getInt("canvas.top",12));
+        sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000));
+        int width=Math.max(160,Math.min(360,layout.getInt("text.width",300)));
+        int top=Math.max(0,Math.min(4,layout.getInt("text.top-padding",0)));
+        try{
+            if(packReady&&layout.getBoolean("canvas.experimental-panel"))CanvasDialogRenderer.show(p,model,token,width,top);
+            else if(packReady&&layout.getBoolean("canvas.experimental-bitmap"))BitmapDialogRenderer.show(p,model,token,width,top);
+            else NativeDialogRenderer.show(p,model,token,width,top);
+        }catch(RuntimeException|LinkageError ex){sessions.remove(p.getUniqueId());throw ex;}
+    }
+    public void close(Plugin owner,Player p){
+        if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use the main server thread");
+        Session s=sessions.get(p.getUniqueId());
+        if(s!=null&&s.owner()==owner){sessions.remove(p.getUniqueId());p.closeDialog();}
+    }
+    @EventHandler public void click(PlayerCustomClickEvent event){
+        var key=event.getIdentifier();
+        if(!key.namespace().equals("gamelifeui")||!key.value().startsWith("dialog/"))return;
+        if(!(event.getCommonConnection() instanceof PlayerGameConnection c))return;
+        String[] parts=key.value().split("/",3);if(parts.length!=3)return;
+        Player p=c.getPlayer();
+        Bukkit.getScheduler().runTask(this,()->{
+            Session s=sessions.get(p.getUniqueId());
+            if(!p.isOnline()||s==null||!s.owner().isEnabled()||s.expires()<System.currentTimeMillis()||!s.token().equals(parts[1])||!s.actions().contains(parts[2]))return;
+            sessions.remove(p.getUniqueId());
+            if(parts[2].equals("close")){p.closeDialog();return;}
+            try{s.callback().accept(parts[2]);}catch(RuntimeException ex){getLogger().log(Level.WARNING,"Dialog callback failed",ex);p.closeDialog();}
+        });
+    }
+    @EventHandler public void quit(PlayerQuitEvent event){sessions.remove(event.getPlayer().getUniqueId());}
+    @EventHandler public void disableOwner(PluginDisableEvent event){
+        for(var entry:List.copyOf(sessions.entrySet()))if(entry.getValue().owner()==event.getPlugin()){
+            sessions.remove(entry.getKey());Player p=Bukkit.getPlayer(entry.getKey());if(p!=null)p.closeDialog();
+        }
+    }
+    @Override public void onDisable(){
+        for(UUID id:List.copyOf(sessions.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)p.closeDialog();}
+        sessions.clear();
+    }
+    @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
+        if(args.length==1&&args[0].equalsIgnoreCase("reload")){reloadEngine();sender.sendMessage("§aGamelifeUI: đã nạp config và tạo pack.");return true;}
+        if(!(sender instanceof Player p))return false;
+        if(args.length==1&&args[0].equalsIgnoreCase("close")){close(this,p);return true;}
+        if(args.length==0||args[0].equalsIgnoreCase("test")){demo(p,false);return true;}
+        return false;
+    }
+    private void demo(Player p,boolean next){
+        open(this,p,"Thợ rèn",next?"Nhiệm vụ":"GamelifeUI",next?"Hãy mang về 10 quặng sắt.":"Chào "+p.getName()+"! Ta có thể giúp gì cho con?",
+            List.of(new Choice(next?"Quay lại":"Nhận nhiệm vụ","next"),new Choice("Nói chuyện","talk")),id->{
+                if(id.equals("next"))demo(p,!next);else{p.sendMessage("§aĐã chọn Nói chuyện");demo(p,next);}
+            });
+    }
+}
