@@ -105,6 +105,9 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     }
     /** Static declarative screen backend. Pack must match the compiled screen revision. */
     public void openScreen(Plugin owner,Player p,vn.gamelife.ui.api.Screen screen,Consumer<String> callback){
+        openScreen(owner,p,screen,callback,false);
+    }
+    public void openScreen(Plugin owner,Player p,vn.gamelife.ui.api.Screen screen,Consumer<String> callback,boolean nativeHover){
         if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use main server thread");
         Objects.requireNonNull(owner);Objects.requireNonNull(callback);
         if(!owner.isEnabled()||!p.isOnline())return;
@@ -117,7 +120,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         }
         String token=UUID.randomUUID().toString();
         sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000,true));
-        try{CompiledScreenRenderer.show(p,compiled,token);}
+        try{CompiledScreenRenderer.show(p,compiled,token,nativeHover);}
         catch(RuntimeException|LinkageError ex){sessions.remove(p.getUniqueId());throw ex;}
     }
     private vn.gamelife.ui.api.Screen loadScreen(String id)throws Exception{
