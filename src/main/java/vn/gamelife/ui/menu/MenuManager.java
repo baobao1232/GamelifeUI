@@ -15,6 +15,14 @@ public final class MenuManager {
     private final GamelifeUI plugin;
     private final Path root;
     private final Map<UUID,Deque<String>> history=new HashMap<>();
+    private record Published(Screen screen,YamlConfiguration config){}
+    private Map<String,Published> published=Map.of();
+    /** Load definitions once at publish, not on every click. */
+    public void refreshPublished(Map<String,vn.gamelife.ui.engine.CompiledScreenPack.Compiled> compiled)throws Exception{
+        Map<String,Published> next=new HashMap<>();
+        for(var entry:compiled.entrySet())next.put(entry.getKey(),new Published(entry.getValue().screen(),read(entry.getKey())));
+        published=Map.copyOf(next);
+    }
     private static final Set<String> TYPES=Set.of("OPEN_MENU","BACK","CLOSE","PLAYER_COMMAND","CONSOLE_COMMAND","MESSAGE","API_EVENT","REFRESH");
     public MenuManager(GamelifeUI plugin){this.plugin=plugin;root=plugin.getDataFolder().toPath().resolve("screens");}
     private static String id(String s){if(!s.matches("[a-z0-9_-]{1,64}"))throw new IllegalArgumentException("ID chỉ dùng a-z, 0-9, _ và -");return s;}
@@ -74,9 +82,11 @@ public final class MenuManager {
     public void forget(Player p){history.remove(p.getUniqueId());}
     public void open(Player p,String name)throws Exception{show(p,name);forget(p);}
     private void show(Player p,String name)throws Exception{
-        Screen screen=ScreenLoader.load(file(name).toFile());
-        // Snapshot action definitions at open; never accept executable commands from client payload.
-        YamlConfiguration config=read(name);
+        Published menu=published.get(id(name));
+        if(menu==null)throw new IllegalArgumentException("Menu chưa publish: "+name);
+        Screen screen=menu.screen();
+        // Use the same published revision for the visual layout and actions.
+        YamlConfiguration config=menu.config();
         plugin.openScreen(plugin,p,screen,action->{
             try{execute(p,name,action,config);}catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}
         });

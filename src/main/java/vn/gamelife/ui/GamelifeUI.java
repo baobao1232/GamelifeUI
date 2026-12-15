@@ -44,7 +44,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         // Studio is an application asset, not user data: update it on plugin upgrade.
         saveResource("studio/index.html",true);
         menus=new vn.gamelife.ui.menu.MenuManager(this);
-        getConfig().addDefault("allow-console-actions",false);getConfig().options().copyDefaults(true);saveConfig();
+        getConfig().addDefault("allow-console-actions",false);getConfig().addDefault("debug-click-timing",false);getConfig().options().copyDefaults(true);saveConfig();
         reloadEngine();
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this,()->sessions.entrySet().removeIf(e->e.getValue().expires()<System.currentTimeMillis()),200L,200L);
@@ -55,6 +55,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         compiledScreens=Map.of();
         try{
             compiledScreens=CompiledScreenPack.build(getDataFolder().toPath());
+            menus.refreshPublished(compiledScreens);
             packReady=true;
             getLogger().info("Resource pack updated: dialog-engine/GamelifeUI.zip");
             getLogger().info("Compiled UI screens: "+compiledScreens.keySet());
@@ -92,7 +93,8 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         if(!(event.getCommonConnection() instanceof PlayerGameConnection c))return;
         String[] parts=key.value().split("/",3);if(parts.length!=3)return;
         Player p=c.getPlayer();
-        Bukkit.getScheduler().runTask(this,()->{
+        final long received=System.nanoTime();
+        Runnable dispatch=()->{
             Session s=sessions.get(p.getUniqueId());
             if(!p.isOnline()||s==null||!s.owner().isEnabled()||s.expires()<System.currentTimeMillis()||!s.token().equals(parts[1])||!s.actions().contains(parts[2]))return;
             if(parts[2].equals("close")){sessions.remove(p.getUniqueId());p.closeDialog();return;}
@@ -101,8 +103,11 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             if(!s.compiled())sessions.remove(p.getUniqueId());
             // A click that finishes the screen should close it rather than leave a
             // focused vanilla text widget visible. Callbacks may open the next screen.
-            try{s.callback().accept(parts[2]);}catch(RuntimeException ex){getLogger().log(Level.WARNING,"Dialog callback failed",ex);p.closeDialog();}
-        });
+            long started=System.nanoTime();
+            try{s.callback().accept(parts[2]);}catch(RuntimeException ex){sessions.remove(p.getUniqueId());getLogger().log(Level.WARNING,"Dialog callback failed",ex);p.closeDialog();}
+            finally{if(getConfig().getBoolean("debug-click-timing",false))getLogger().info("GLUI click "+parts[2]+" queue="+((started-received)/1_000_000.0)+"ms handler="+((System.nanoTime()-started)/1_000_000.0)+"ms");}
+        };
+        if(Bukkit.isPrimaryThread())dispatch.run();else Bukkit.getScheduler().runTask(this,dispatch);
     }
     @EventHandler public void quit(PlayerQuitEvent event){sessions.remove(event.getPlayer().getUniqueId());menus.forget(event.getPlayer());}
     @EventHandler public void disableOwner(PluginDisableEvent event){

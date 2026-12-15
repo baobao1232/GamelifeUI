@@ -25,3 +25,6 @@ Open plugins/GamelifeUI/studio/index.html in desktop Edge or Chrome. Multi-page 
 
 ### Studio template library
 Search and preview 12 template families: Christmas, Profile, Shop, Quests, Inventory, Skills, Crafting, Leaderboard, Guild, Battle Pass, Teleport, Settings. Templates create editable canvas pages, with existing actions and automatic internal link remapping on duplicate import. Save directly to the plugin folder as before. Item names, currency, stats, progress and settings are illustrative unless backed by existing placeholders or external plugin API_EVENT handlers. No native renderer added.
+
+## Canvas navigation performance
+Published menu definitions are cached, contiguous glyph cells with identical action IDs are sent in compact component runs, and clicks already on the primary thread dispatch immediately. No pack rebuild or new pack format is needed for this update. YAML changes require /glui publish before opening. Set debug-click-timing: true in config.yml and reload to log server queue and handler duration in milliseconds. This does not measure client rendering/network delay. Canvas hover remains unsupported; no native button fallback was added. No Minecraft client test or Maven build performed.

@@ -40,26 +40,43 @@ public final class CompiledScreenRenderer {
             }
         }
         Key font=Key.key("gamelifeui",compiled.font());
-        Component body=Component.empty();
+        // Batch consecutive cells with identical click styles. Previously every cell
+        // produced two distinct components and repeated the same token in the packet.
+        var body=Component.text();
+        Map<String,ClickEvent> clicks=new HashMap<>();
+        StringBuilder run=new StringBuilder();
+        String active=null;
         for(int y=0;y<compiled.rows();y++){
-            if(y>0)body=body.append(Component.newline());
+            if(y>0)body.append(Component.newline());
+            active=null;
             for(int x=0;x<compiled.columns();x++){
-                int cp=CompiledScreenPack.FIRST+y*compiled.columns()+x;
-                Component tile=Component.text(String.valueOf((char)cp),NamedTextColor.WHITE).font(font).decoration(TextDecoration.BOLD,false);
-                var hit=screen.hit(x*CompiledScreenPack.CELL+4,y*CompiledScreenPack.CELL+4);
-                if(hit.isPresent()){
-                    Screen.Element el=hit.get();
-                    tile=tile.clickEvent(ClickEvent.custom(Key.key("gamelifeui","dialog/"+token+"/"+el.action()),BinaryTagHolder.binaryTagHolder("{}")));
+                int index=y*compiled.columns()+x;
+                String action=screen.hit(x*CompiledScreenPack.CELL+4,y*CompiledScreenPack.CELL+4)
+                    .map(Screen.Element::action).orElse(null);
+                if(!Objects.equals(action,active)){
+                    flush(body,run,font,active,clicks,token);active=action;
                 }
-                body=body.append(tile).append(Component.text(String.valueOf((char)CompiledScreenPack.BACK)).font(font));
-                Component overlay=overlays.get(y*compiled.columns()+x);if(overlay!=null)body=body.append(overlay);
+                run.append((char)(CompiledScreenPack.FIRST+index)).append((char)CompiledScreenPack.BACK);
+                Component overlay=overlays.get(index);
+                if(overlay!=null){
+                    flush(body,run,font,active,clicks,token);
+                    if(active!=null)overlay=overlay.clickEvent(clicks.get(active));
+                    body.append(overlay);
+                }
             }
+            flush(body,run,font,active,clicks,token);
         }
         int width=compiled.columns()*CompiledScreenPack.CELL+8;
-        final Component renderedBody=body;
+        final Component renderedBody=body.build();
         p.showDialog(Dialog.create(d->d.empty()
             .base(DialogBase.builder(Component.empty()).body(List.of(DialogBody.plainMessage(renderedBody,width)))
                 .canCloseWithEscape(true).pause(false).afterAction(DialogBase.DialogAfterAction.NONE).build())
             .type(DialogType.dialogList(RegistrySet.valueSet(RegistryKey.DIALOG,List.<Dialog>of()),null,1,100))));
+    }
+    private static void flush(net.kyori.adventure.text.TextComponent.Builder body,StringBuilder run,Key font,String action,Map<String,ClickEvent> clicks,String token){
+        if(run.length()==0)return;
+        Component part=Component.text(run.toString(),NamedTextColor.WHITE).font(font).decoration(TextDecoration.BOLD,false);
+        if(action!=null)part=part.clickEvent(clicks.computeIfAbsent(action,id->ClickEvent.custom(Key.key("gamelifeui","dialog/"+token+"/"+id),BinaryTagHolder.binaryTagHolder("{}"))));
+        body.append(part);run.setLength(0);
     }
 }
