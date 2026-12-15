@@ -24,11 +24,12 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             if(id==null||!id.matches("[a-z0-9_/-]{1,64}")||id.equals("close"))throw new IllegalArgumentException("Invalid choice id");
         }
     }
-    private record Session(Plugin owner,String token,Set<String> actions,Consumer<String> callback,long expires){}
+    private record Session(Plugin owner,String token,Set<String> actions,Consumer<String> callback,long expires,boolean compiled){}
     private final Map<UUID,Session> sessions=new HashMap<>();
     private YamlConfiguration layout;
     private boolean packReady;
     private boolean shaderReady;
+    private Map<String,CompiledScreenPack.Compiled> compiledScreens=Map.of();
     @Override public void onEnable(){
         if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
         reloadEngine();
@@ -42,6 +43,9 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         try{ShaderPack.build(getDataFolder().toPath().resolve("dialog-engine"));shaderReady=true;}catch(Exception ex){getLogger().log(Level.WARNING,"Shader probe pack failed",ex);}
         try{DialogPack.build(getDataFolder().toPath().resolve("dialog-engine"));packReady=true;}
         catch(Exception ex){getLogger().log(Level.WARNING,"Asset compilation failed; using native backend",ex);}
+        compiledScreens=Map.of();
+        if(packReady)try{compiledScreens=CompiledScreenPack.build(getDataFolder().toPath());getLogger().info("Compiled UI screens: "+compiledScreens.keySet());}
+        catch(Exception ex){getLogger().log(Level.WARNING,"Compiled screen pack failed",ex);}
     }
     public void open(Plugin owner,Player p,String name,String heading,String message,List<Choice> choices,Consumer<String> callback){
         if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use the main server thread");
@@ -54,7 +58,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         rows.add(new QuestLayout.Choice("Rời đi","close"));ids.add("close");
         String token=UUID.randomUUID().toString();
         DialogLayout model=QuestLayout.create(name,heading,message,rows,layout.getInt("canvas.width",360),layout.getInt("canvas.top",12));
-        sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000));
+        sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000,false));
         int width=Math.max(160,Math.min(360,layout.getInt("text.width",300)));
         int top=Math.max(0,Math.min(4,layout.getInt("text.top-padding",0)));
         try{
@@ -77,8 +81,10 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTask(this,()->{
             Session s=sessions.get(p.getUniqueId());
             if(!p.isOnline()||s==null||!s.owner().isEnabled()||s.expires()<System.currentTimeMillis()||!s.token().equals(parts[1])||!s.actions().contains(parts[2]))return;
-            sessions.remove(p.getUniqueId());
-            if(parts[2].equals("close")){p.closeDialog();return;}
+            if(parts[2].equals("close")){sessions.remove(p.getUniqueId());p.closeDialog();return;}
+            // Compiled layouts keep their session alive for repeated interaction.
+            // Native callbacks retain one-shot semantics.
+            if(!s.compiled())sessions.remove(p.getUniqueId());
             try{s.callback().accept(parts[2]);}catch(RuntimeException ex){getLogger().log(Level.WARNING,"Dialog callback failed",ex);p.closeDialog();}
         });
     }
@@ -92,16 +98,22 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         for(UUID id:List.copyOf(sessions.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)p.closeDialog();}
         sessions.clear();
     }
-    /** Declarative screen adapter. Paper renders text and choices, not arbitrary pixel bounds. */
+    /** Static declarative screen backend. Pack must match the compiled screen revision. */
     public void openScreen(Plugin owner,Player p,vn.gamelife.ui.api.Screen screen,Consumer<String> callback){
-        List<Choice> choices=new ArrayList<>();
-        List<String> lines=new ArrayList<>();
-        for(var el:screen.elements()){
-            if(el.action()!=null)choices.add(new Choice(el.text(),el.action()));
-            else if(el.kind()==vn.gamelife.ui.api.Screen.Kind.TEXT)lines.add(el.text());
-            else if(el.kind()==vn.gamelife.ui.api.Screen.Kind.PROGRESS)lines.add(el.text()+" "+Math.round(el.progress()*100)+"%");
+        if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use main server thread");
+        Objects.requireNonNull(owner);Objects.requireNonNull(callback);
+        if(!owner.isEnabled()||!p.isOnline())return;
+        var compiled=compiledScreens.get(screen.id());
+        if(compiled==null||!compiled.screen().equals(screen))
+            throw new IllegalStateException("Screen chưa được compile hoặc đã thay đổi. Chạy /glui reload và nạp gamelifeui-screens.zip mới.");
+        Set<String> ids=new HashSet<>();
+        for(var el:screen.elements())if(el.action()!=null){
+            if(el.action().equals("close")||!ids.add(el.action()))throw new IllegalArgumentException("Invalid or duplicate action: "+el.action());
         }
-        open(owner,p,screen.id(),"",String.join("\n",lines),choices,callback);
+        String token=UUID.randomUUID().toString();
+        sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000));
+        try{CompiledScreenRenderer.show(p,compiled,token);}
+        catch(RuntimeException|LinkageError ex){sessions.remove(p.getUniqueId());throw ex;}
     }
     private vn.gamelife.ui.api.Screen loadScreen(String id)throws Exception{
         if(!id.matches("[a-z0-9_-]{1,64}"))throw new IllegalArgumentException("Invalid screen id");
