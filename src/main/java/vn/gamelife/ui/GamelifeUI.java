@@ -29,6 +29,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private YamlConfiguration layout;
     private boolean packReady;
     @Override public void onEnable(){
+        if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
         reloadEngine();
         Bukkit.getPluginManager().registerEvents(this,this);
         Bukkit.getScheduler().runTaskTimer(this,()->sessions.entrySet().removeIf(e->e.getValue().expires()<System.currentTimeMillis()),200L,200L);
@@ -88,9 +89,35 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         for(UUID id:List.copyOf(sessions.keySet())){Player p=Bukkit.getPlayer(id);if(p!=null)p.closeDialog();}
         sessions.clear();
     }
+    /** Declarative screen adapter. Paper renders text and choices, not arbitrary pixel bounds. */
+    public void openScreen(Plugin owner,Player p,vn.gamelife.ui.api.Screen screen,Consumer<String> callback){
+        List<Choice> choices=new ArrayList<>();
+        List<String> lines=new ArrayList<>();
+        for(var el:screen.elements()){
+            if(el.action()!=null)choices.add(new Choice(el.text(),el.action()));
+            else if(el.kind()==vn.gamelife.ui.api.Screen.Kind.TEXT)lines.add(el.text());
+            else if(el.kind()==vn.gamelife.ui.api.Screen.Kind.PROGRESS)lines.add(el.text()+" "+Math.round(el.progress()*100)+"%");
+        }
+        open(owner,p,screen.id(),"",String.join("\n",lines),choices,callback);
+    }
+    private vn.gamelife.ui.api.Screen loadScreen(String id)throws Exception{
+        if(!id.matches("[a-z0-9_-]{1,64}"))throw new IllegalArgumentException("Invalid screen id");
+        return vn.gamelife.ui.api.ScreenLoader.load(new java.io.File(getDataFolder(),"screens/"+id+".yml"));
+    }
     @Override public boolean onCommand(CommandSender sender,Command command,String label,String[] args){
         if(args.length==1&&args[0].equalsIgnoreCase("reload")){reloadEngine();sender.sendMessage("§aGamelifeUI: đã nạp config và tạo pack.");return true;}
+        if(args.length==2&&args[0].equalsIgnoreCase("preview")){
+            try{
+                var screen=loadScreen(args[1]);var root=getDataFolder().toPath();
+                ScreenPreview.render(screen,root.resolve("dialog-engine"),root.resolve("previews/"+args[1]+".png"),"");
+                sender.sendMessage("§aPreview: previews/"+args[1]+".png");
+            }catch(Exception ex){sender.sendMessage("§c"+ex.getMessage());}return true;
+        }
         if(!(sender instanceof Player p))return false;
+        if(args.length==2&&args[0].equalsIgnoreCase("open")){
+            try{openScreen(this,p,loadScreen(args[1]),id->p.sendMessage("§aClick: "+id));}
+            catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;
+        }
         if(args.length==1&&args[0].equalsIgnoreCase("close")){close(this,p);return true;}
         if(args.length==0||args[0].equalsIgnoreCase("test")){demo(p,false);return true;}
         return false;
