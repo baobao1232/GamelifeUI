@@ -1,0 +1,14 @@
+title: 'Nhân vật {player}'
+width: 300
+columns: 2
+body:
+  - 'Tên: {player}'
+  - 'Level: {level}'
+  - 'HP: {health}'
+  - 'Thế giới: {world}'
+buttons:
+  - {id: refresh, label: 'Cập nhật'}
+  - {id: exit, label: 'Đóng'}
+actions:
+  refresh: {type: REFRESH}
+  exit: {type: CLOSE}

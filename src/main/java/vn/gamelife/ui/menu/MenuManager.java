@@ -81,6 +81,10 @@ public final class MenuManager {
             try{execute(p,name,action,config);}catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}
         });
     }
+    public void openDynamic(Player p,String name)throws Exception{
+        YamlConfiguration c=new YamlConfiguration();c.load(plugin.getDataFolder().toPath().resolve("dynamic").resolve(id(name)+".yml").toFile());
+        plugin.openDynamic(p,c,action->{try{if(c.getString("actions."+action+".type","").equalsIgnoreCase("REFRESH"))openDynamic(p,name);else execute(p,name,action,c);}catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}});
+    }
     private void execute(Player p,String name,String action,YamlConfiguration c)throws Exception{
         String k="actions."+action+".";
         String type=c.getString(k+"type","API_EVENT").toUpperCase(Locale.ROOT),value=c.getString(k+"value",action);

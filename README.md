@@ -10,3 +10,9 @@ Only one generated ZIP: `plugins/GamelifeUI/dialog-engine/GamelifeUI.zip`. All a
 
 ## Menu manager 0.4.0
 Commands: /glui create ID [blank|dialog|grid|list|profile], list, edit ID, set ID ELEMENT FIELD VALUE, add ID ELEMENT TYPE, remove ID ELEMENT, duplicate ID OLD NEW, bind ID ELEMENT TYPE [VALUE], clone OLD NEW, rename OLD NEW, delete ID confirm, publish, open ID. All commands require gamelifeui.admin. Editor is command-based in-game, not a graphical drag/drop editor. Example: /glui create shop grid; /glui create quest dialog; /glui bind shop slot1 OPEN_MENU quest; /glui bind quest talk BACK; /glui publish. Replace GamelifeUI.zip and reload client resources, then /glui open shop. Action types OPEN_MENU BACK CLOSE MESSAGE PLAYER_COMMAND CONSOLE_COMMAND API_EVENT. Console actions disabled by default and admin-only; API_EVENT fires MenuActionEvent. Rename does not rewrite other menu links. Static visual changes still require pack reload. No runtime/build verification in this environment.
+
+## 1.0 roadmap implementation — preview, not final release
+- Nested equal-cell ROW/COLUMN/GRID/CONTAINER layouts: /glui open flow-demo after pack reload. Layout files use layout instead of elements; existing command editor edits absolute elements only.
+- Dynamic mode: /glui dynamic profile, with native buttons and runtime placeholders. No pack reload for this mode. It is explicitly separate from the canvas; no dynamic arbitrary XY rendering.
+- Offline Studio: open plugins/GamelifeUI/studio/index.html locally; drag elements, edit fields, export YAML to screens and publish. JSON project import/export; no direct server write, no PNG image preview.
+- Still missing: shader focus fix, direct canvas hover, inputs/slider/dropdown/switch, inventory slots/binding and dynamic custom-position renderer. Warning control is preserved. No build or client verification. No third-party code copied.

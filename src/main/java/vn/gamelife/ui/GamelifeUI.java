@@ -29,9 +29,18 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private YamlConfiguration layout;
     private vn.gamelife.ui.menu.MenuManager menus;
     private boolean packReady;
+    private final vn.gamelife.ui.api.PlayerData playerData=new vn.gamelife.ui.api.PlayerData();
+    public vn.gamelife.ui.api.PlayerData playerData(){return playerData;}
+    public void openDynamic(Player p,YamlConfiguration config,Consumer<String> callback){
+        if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use main server thread");
+        var ids=DynamicMenuRenderer.actions(config);String token=UUID.randomUUID().toString();
+        sessions.put(p.getUniqueId(),new Session(this,token,ids,callback,System.currentTimeMillis()+120000,true));
+        try{DynamicMenuRenderer.show(p,config,playerData,token);}catch(RuntimeException|LinkageError ex){sessions.remove(p.getUniqueId());throw ex;}
+    }
     private Map<String,CompiledScreenPack.Compiled> compiledScreens=Map.of();
     @Override public void onEnable(){
         if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
+        for(String resource:List.of("screens/flow-demo.yml","dynamic/profile.yml","studio/index.html"))if(!new java.io.File(getDataFolder(),resource).exists())saveResource(resource,false);
         menus=new vn.gamelife.ui.menu.MenuManager(this);
         getConfig().addDefault("allow-console-actions",false);getConfig().options().copyDefaults(true);saveConfig();
         reloadEngine();
@@ -135,6 +144,10 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             }catch(Exception ex){sender.sendMessage("§c"+ex.getMessage());}return true;
         }
         if(!(sender instanceof Player p))return false;
+        if(args.length==2&&args[0].equalsIgnoreCase("dynamic")){
+            try{menus.openDynamic(p,args[1]);}catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;
+        }
+        if(args.length==1&&args[0].equalsIgnoreCase("studio")){p.sendMessage("§aMở file plugins/GamelifeUI/studio/index.html trên máy quản trị.");return true;}
         if(args.length==2&&args[0].equalsIgnoreCase("open")){
             try{menus.open(p,args[1]);}
             catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;

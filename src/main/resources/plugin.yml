@@ -5,7 +5,7 @@ api-version: '1.21.8'
 commands:
   glui:
     description: GamelifeUI test and administration
-    usage: /glui <create|list|edit|set|add|remove|duplicate|bind|clone|rename|delete|publish|open|preview|reload|close|test>
+    usage: /glui <create|list|edit|set|add|remove|duplicate|bind|clone|rename|delete|publish|open|preview|reload|close|dynamic|studio|test>
     permission: gamelifeui.admin
 permissions:
   gamelifeui.admin:
