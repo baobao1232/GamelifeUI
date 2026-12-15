@@ -24,7 +24,7 @@ public final class DialogPack {
         }finally{g.dispose();}
         ImageIO.write(image,"png",p.toFile());
     }
-    public static Path build(Path folder)throws IOException{
+    public static void writeAssets(Path folder,ZipOutputStream z)throws IOException{
         Files.createDirectories(folder);
         Path bg=folder.resolve("background.png"),portrait=folder.resolve("portrait.png");
         ensure(bg,320,200,false);ensure(portrait,68,68,true);
@@ -32,10 +32,6 @@ public final class DialogPack {
             BufferedImage image=ImageIO.read(p.toFile());
             if(image==null||image.getWidth()>2048||image.getHeight()>2048)throw new IOException("Invalid PNG "+p);
         }
-        Path tmp=Files.createTempFile(folder,"rpg-dialog-",".tmp");
-        try{
-            try(ZipOutputStream z=new ZipOutputStream(Files.newOutputStream(tmp))){
-                entry(z,"pack.mcmeta","{\"pack\":{\"pack_format\":64,\"description\":\"RPG Dialog Engine assets\"}}".getBytes(StandardCharsets.UTF_8));
                 entry(z,"assets/rpgdialog/textures/gui/background.png",Files.readAllBytes(bg));
                 entry(z,"assets/rpgdialog/textures/gui/portrait.png",Files.readAllBytes(portrait));
                 // Compile one 256x64 banner into 16 narrow glyph cells. No vanilla overrides.
@@ -54,8 +50,5 @@ public final class DialogPack {
                 String json="{\"providers\":[{\"type\":\"bitmap\",\"file\":\"rpgdialog:font/panel.png\",\"ascent\":56,\"height\":64,\"chars\":[\""+chars+"\"]},{\"type\":\"space\",\"advances\":{\"\uE100\":-1}}]}";
                 entry(z,"assets/rpgdialog/font/panel.json",json.getBytes(StandardCharsets.UTF_8));
                 CanvasAssetCompiler.write(z,bg,portrait);
-            }
-            return Files.move(tmp,folder.resolve("rpg-dialog-assets.zip"),StandardCopyOption.REPLACE_EXISTING);
-        }finally{Files.deleteIfExists(tmp);}
     }
 }

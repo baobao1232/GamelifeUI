@@ -29,6 +29,7 @@ public final class CompiledScreenPack {
         try{
             try(ZipOutputStream zip=new ZipOutputStream(Files.newOutputStream(temp))){
                 write(zip,"pack.mcmeta","{\"pack\":{\"pack_format\":64,\"description\":\"GamelifeUI compiled screens\"}}".getBytes(StandardCharsets.UTF_8));
+                DialogPack.writeAssets(assets,zip);
                 try(var files=Files.list(screens)){
                     for(Path path:files.filter(p->p.getFileName().toString().endsWith(".yml")).sorted().toList()){
                         Screen screen=vn.gamelife.ui.api.ScreenLoader.load(path.toFile());
@@ -66,7 +67,13 @@ public final class CompiledScreenPack {
                     }
                 }
             }
-            Files.move(temp,assets.resolve("gamelifeui-screens.zip"),StandardCopyOption.REPLACE_EXISTING);
+            Path target=assets.resolve("GamelifeUI.zip");
+            try{Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+            catch(AtomicMoveNotSupportedException ex){Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING);}
+            // Only delete known obsolete generated packs after the new pack is complete.
+            for(String old:List.of("gamelifeui-screens.zip","rpg-dialog-assets.zip","gamelifeui-shader-test.zip")){
+                try{Files.deleteIfExists(assets.resolve(old));}catch(IOException ignored){}
+            }
             return Map.copyOf(result);
         }finally{
             Files.deleteIfExists(temp);

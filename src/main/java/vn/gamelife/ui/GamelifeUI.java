@@ -28,7 +28,6 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private final Map<UUID,Session> sessions=new HashMap<>();
     private YamlConfiguration layout;
     private boolean packReady;
-    private boolean shaderReady;
     private Map<String,CompiledScreenPack.Compiled> compiledScreens=Map.of();
     @Override public void onEnable(){
         if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
@@ -39,13 +38,13 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private void reloadEngine(){
         layout=DialogConfig.load(this);
         packReady=false;
-        shaderReady=false;
-        try{ShaderPack.build(getDataFolder().toPath().resolve("dialog-engine"));shaderReady=true;}catch(Exception ex){getLogger().log(Level.WARNING,"Shader probe pack failed",ex);}
-        try{DialogPack.build(getDataFolder().toPath().resolve("dialog-engine"));packReady=true;}
-        catch(Exception ex){getLogger().log(Level.WARNING,"Asset compilation failed; using native backend",ex);}
         compiledScreens=Map.of();
-        if(packReady)try{compiledScreens=CompiledScreenPack.build(getDataFolder().toPath());getLogger().info("Compiled UI screens: "+compiledScreens.keySet());}
-        catch(Exception ex){getLogger().log(Level.WARNING,"Compiled screen pack failed",ex);}
+        try{
+            compiledScreens=CompiledScreenPack.build(getDataFolder().toPath());
+            packReady=true;
+            getLogger().info("Resource pack updated: dialog-engine/GamelifeUI.zip");
+            getLogger().info("Compiled UI screens: "+compiledScreens.keySet());
+        }catch(Exception ex){getLogger().log(Level.WARNING,"Resource pack compilation failed; previous ZIP retained",ex);}
     }
     public void open(Plugin owner,Player p,String name,String heading,String message,List<Choice> choices,Consumer<String> callback){
         if(!Bukkit.isPrimaryThread())throw new IllegalStateException("Use the main server thread");
@@ -105,7 +104,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         if(!owner.isEnabled()||!p.isOnline())return;
         var compiled=compiledScreens.get(screen.id());
         if(compiled==null||!compiled.screen().equals(screen))
-            throw new IllegalStateException("Screen chưa được compile hoặc đã thay đổi. Chạy /glui reload và nạp gamelifeui-screens.zip mới.");
+            throw new IllegalStateException("Screen chưa được compile hoặc đã thay đổi. Chạy /glui reload và nạp GamelifeUI.zip mới.");
         Set<String> ids=new HashSet<>();
         for(var el:screen.elements())if(el.action()!=null){
             if(el.action().equals("close")||!ids.add(el.action()))throw new IllegalArgumentException("Invalid or duplicate action: "+el.action());
@@ -132,10 +131,6 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         if(args.length==2&&args[0].equalsIgnoreCase("open")){
             try{openScreen(this,p,loadScreen(args[1]),id->p.sendMessage("§aClick: "+id));}
             catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;
-        }
-        if(args.length==1&&args[0].equalsIgnoreCase("shader")){
-            if(!shaderReady){p.sendMessage("§cShader pack chưa tạo được.");return true;}
-            sessions.remove(p.getUniqueId());ShaderDemo.show(p);return true;
         }
         if(args.length==1&&args[0].equalsIgnoreCase("close")){close(this,p);return true;}
         if(args.length==0||args[0].equalsIgnoreCase("test")){demo(p,false);return true;}
