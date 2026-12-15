@@ -28,3 +28,6 @@ Search and preview 12 template families: Christmas, Profile, Shop, Quests, Inven
 
 ## Canvas navigation performance
 Published menu definitions are cached, contiguous glyph cells with identical action IDs are sent in compact component runs, and clicks already on the primary thread dispatch immediately. No pack rebuild or new pack format is needed for this update. YAML changes require /glui publish before opening. Set debug-click-timing: true in config.yml and reload to log server queue and handler duration in milliseconds. This does not measure client rendering/network delay. Canvas hover remains unsupported; no native button fallback was added. No Minecraft client test or Maven build performed.
+
+### Hover authoring (Studio only)
+Elements now support NONE, BORDER, BACKGROUND, SCALE, GLOW, TEXT, LIFT with color, strength (1–5), duration (0–1000 ms). Preview and test button use browser pointer events. JSON and YAML preserve hover settings. Minecraft canvas still does not render these states; no tooltip or native widgets were introduced. Browser/client testing remains outstanding.
