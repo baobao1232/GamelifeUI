@@ -40,7 +40,9 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private Map<String,CompiledScreenPack.Compiled> compiledScreens=Map.of();
     @Override public void onEnable(){
         if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
-        for(String resource:List.of("screens/flow-demo.yml","screens/live-profile.yml","studio/index.html"))if(!new java.io.File(getDataFolder(),resource).exists())saveResource(resource,false);
+        for(String resource:List.of("screens/flow-demo.yml","screens/live-profile.yml"))if(!new java.io.File(getDataFolder(),resource).exists())saveResource(resource,false);
+        // Studio is an application asset, not user data: update it on plugin upgrade.
+        saveResource("studio/index.html",true);
         menus=new vn.gamelife.ui.menu.MenuManager(this);
         getConfig().addDefault("allow-console-actions",false);getConfig().options().copyDefaults(true);saveConfig();
         reloadEngine();
