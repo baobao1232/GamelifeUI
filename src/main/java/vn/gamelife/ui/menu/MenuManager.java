@@ -79,7 +79,7 @@ public final class MenuManager {
         YamlConfiguration config=read(name);
         plugin.openScreen(plugin,p,screen,action->{
             try{execute(p,name,action,config);}catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}
-        },config.getBoolean("native-hover",false));
+        });
     }
     private void execute(Player p,String name,String action,YamlConfiguration c)throws Exception{
         String k="actions."+action+".";
@@ -103,7 +103,7 @@ public final class MenuManager {
     public boolean handle(CommandSender sender,String[] a)throws Exception{
         if(a.length==0)return false;
         String cmd=a[0].toLowerCase(Locale.ROOT);
-        if(!Set.of("create","list","clone","rename","delete","edit","set","add","remove","duplicate","bind","publish","hover").contains(cmd))return false;
+        if(!Set.of("create","list","clone","rename","delete","edit","set","add","remove","duplicate","bind","publish").contains(cmd))return false;
         if(!sender.hasPermission("gamelifeui.admin")){sender.sendMessage("§cKhông có quyền");return true;}
         switch(cmd){
             case "create" -> {if(a.length<2||a.length>3)throw new IllegalArgumentException("/glui create ID [template]");create(a[1],a.length==3?a[2]:"blank");}
@@ -147,11 +147,6 @@ public final class MenuManager {
             }
             case "bind" -> {
                 if(a.length<4)throw new IllegalArgumentException("/glui bind ID ELEMENT TYPE [VALUE]");YamlConfiguration c=read(a[1]);String el=id(a[2]),k="elements."+el,type=a[3].toUpperCase(Locale.ROOT);if(!c.isConfigurationSection(k)||!TYPES.contains(type))throw new IllegalArgumentException("Element hoặc action type không hợp lệ");String value=String.join(" ",Arrays.copyOfRange(a,4,a.length));if(type.equals("OPEN_MENU"))id(value);if(type.endsWith("_COMMAND"))command(value);String previous=c.getString(k+".action");if(previous!=null&&!previous.equals(el))c.set("actions."+previous,null);c.set(k+".action",el);c.set("actions."+el+".type",type);c.set("actions."+el+".value",value);save(a[1],c,false);
-            }
-            case "hover" -> {
-                if(a.length!=3||!Set.of("on","off").contains(a[2]))throw new IllegalArgumentException("/glui hover ID on|off");
-                YamlConfiguration c=read(a[1]);c.set("native-hover",a[2].equals("on"));save(a[1],c,false);
-                sender.sendMessage("§aĐã đổi chế độ nút hover vanilla. Mở lại menu; không cần nạp pack.");return true;
             }
             case "publish" -> {if(!plugin.publishMenus())throw new IllegalStateException("Biên dịch thất bại; xem console");sender.sendMessage("§aĐã cập nhật GamelifeUI.zip. Nạp lại pack trên client.");return true;}
         }
