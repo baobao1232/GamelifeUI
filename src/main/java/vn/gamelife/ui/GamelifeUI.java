@@ -111,7 +111,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             if(el.action().equals("close")||!ids.add(el.action()))throw new IllegalArgumentException("Invalid or duplicate action: "+el.action());
         }
         String token=UUID.randomUUID().toString();
-        sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000));
+        sessions.put(p.getUniqueId(),new Session(owner,token,Set.copyOf(ids),callback,System.currentTimeMillis()+120000,true));
         try{CompiledScreenRenderer.show(p,compiled,token);}
         catch(RuntimeException|LinkageError ex){sessions.remove(p.getUniqueId());throw ex;}
     }
