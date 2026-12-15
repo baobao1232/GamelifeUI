@@ -39,8 +39,9 @@ public final class CompiledScreenRenderer {
             }
         }
         int width=compiled.columns()*CompiledScreenPack.CELL+8;
+        final Component renderedBody=body;
         p.showDialog(Dialog.create(d->d.empty()
-            .base(DialogBase.builder(Component.empty()).body(List.of(DialogBody.plainMessage(body,width)))
+            .base(DialogBase.builder(Component.empty()).body(List.of(DialogBody.plainMessage(renderedBody,width)))
                 .canCloseWithEscape(true).pause(false).afterAction(DialogBase.DialogAfterAction.NONE).build())
             .type(DialogType.dialogList(RegistrySet.valueSet(RegistryKey.DIALOG,List.<Dialog>of()),null,1,100))));
     }
