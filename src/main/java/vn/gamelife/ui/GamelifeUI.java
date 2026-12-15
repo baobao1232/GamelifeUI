@@ -84,6 +84,8 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
             // Compiled layouts keep their session alive for repeated interaction.
             // Native callbacks retain one-shot semantics.
             if(!s.compiled())sessions.remove(p.getUniqueId());
+            // A click that finishes the screen should close it rather than leave a
+            // focused vanilla text widget visible. Callbacks may open the next screen.
             try{s.callback().accept(parts[2]);}catch(RuntimeException ex){getLogger().log(Level.WARNING,"Dialog callback failed",ex);p.closeDialog();}
         });
     }
@@ -129,7 +131,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         }
         if(!(sender instanceof Player p))return false;
         if(args.length==2&&args[0].equalsIgnoreCase("open")){
-            try{openScreen(this,p,loadScreen(args[1]),id->p.sendMessage("§aClick: "+id));}
+            try{openScreen(this,p,loadScreen(args[1]),id->{p.sendMessage("§aClick: "+id);close(this,p);});}
             catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;
         }
         if(args.length==1&&args[0].equalsIgnoreCase("close")){close(this,p);return true;}

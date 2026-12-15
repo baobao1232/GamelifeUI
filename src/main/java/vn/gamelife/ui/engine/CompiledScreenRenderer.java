@@ -10,7 +10,6 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.nbt.api.BinaryTagHolder;
@@ -32,8 +31,7 @@ public final class CompiledScreenRenderer {
                 var hit=screen.hit(x*CompiledScreenPack.CELL+4,y*CompiledScreenPack.CELL+4);
                 if(hit.isPresent()){
                     Screen.Element el=hit.get();
-                    tile=tile.clickEvent(ClickEvent.custom(Key.key("gamelifeui","dialog/"+token+"/"+el.action()),BinaryTagHolder.binaryTagHolder("{}")))
-                        .hoverEvent(HoverEvent.showText(Component.text(el.text(),NamedTextColor.GOLD)));
+                    tile=tile.clickEvent(ClickEvent.custom(Key.key("gamelifeui","dialog/"+token+"/"+el.action()),BinaryTagHolder.binaryTagHolder("{}")));
                 }
                 body=body.append(tile).append(Component.text(String.valueOf((char)CompiledScreenPack.BACK)).font(font));
             }
