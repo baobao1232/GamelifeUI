@@ -28,6 +28,7 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private final Map<UUID,Session> sessions=new HashMap<>();
     private YamlConfiguration layout;
     private boolean packReady;
+    private boolean shaderReady;
     @Override public void onEnable(){
         if(!new java.io.File(getDataFolder(),"screens/demo.yml").exists())saveResource("screens/demo.yml",false);
         reloadEngine();
@@ -37,6 +38,8 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
     private void reloadEngine(){
         layout=DialogConfig.load(this);
         packReady=false;
+        shaderReady=false;
+        try{ShaderPack.build(getDataFolder().toPath().resolve("dialog-engine"));shaderReady=true;}catch(Exception ex){getLogger().log(Level.WARNING,"Shader probe pack failed",ex);}
         try{DialogPack.build(getDataFolder().toPath().resolve("dialog-engine"));packReady=true;}
         catch(Exception ex){getLogger().log(Level.WARNING,"Asset compilation failed; using native backend",ex);}
     }
@@ -117,6 +120,10 @@ public final class GamelifeUI extends JavaPlugin implements Listener {
         if(args.length==2&&args[0].equalsIgnoreCase("open")){
             try{openScreen(this,p,loadScreen(args[1]),id->p.sendMessage("§aClick: "+id));}
             catch(Exception ex){p.sendMessage("§c"+ex.getMessage());}return true;
+        }
+        if(args.length==1&&args[0].equalsIgnoreCase("shader")){
+            if(!shaderReady){p.sendMessage("§cShader pack chưa tạo được.");return true;}
+            sessions.remove(p.getUniqueId());ShaderDemo.show(p);return true;
         }
         if(args.length==1&&args[0].equalsIgnoreCase("close")){close(this,p);return true;}
         if(args.length==0||args[0].equalsIgnoreCase("test")){demo(p,false);return true;}
